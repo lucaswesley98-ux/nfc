@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: nfc-motoristas
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements_hostinger.txt
+    startCommand: gunicorn servidor_hostinger:app
+    envVars:
+      - key: ONLINE_MODE
+        value: true
+      - key: PORT
+        value: 10000

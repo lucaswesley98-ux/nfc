@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Motorista - Sistema NFC</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .navbar {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .main-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            margin: 2rem;
+            padding: 2rem;
+            backdrop-filter: blur(10px);
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            text-align: center;
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+            transition: transform 0.3s ease;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .stat-card h3 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin: 0;
+        }
+        
+        .stat-card p {
+            margin: 0.5rem 0 0 0;
+            opacity: 0.9;
+        }
+        
+        .charts-section {
+            margin-top: 2rem;
+            clear: both;
+        }
+        
+        .charts-section h4 {
+            color: #667eea;
+            margin-bottom: 1.5rem;
+            text-align: center;
+            font-weight: 600;
+        }
+        
+        .charts-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+        
+        .chart-container {
+            background: white;
+            border-radius: 15px;
+            padding: 1.5rem;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+            position: relative;
+            min-height: 400px;
+            overflow: hidden;
+        }
+        
+        .chart-container h5 {
+            color: #667eea;
+            margin-bottom: 1rem;
+            text-align: center;
+            font-weight: 600;
+        }
+        
+        .chart-container canvas {
+            max-height: 350px !important;
+            width: 100% !important;
+        }
+        
+        .chart-container .chart-wrapper {
+            position: relative;
+            height: 350px;
+        }
+        
+        .evolucao-chart {
+            grid-column: 1 / -1;
+            min-height: 500px;
+        }
+        
+        .evolucao-chart .chart-wrapper {
+            height: 420px;
+        }
+        
+        .evolucao-chart canvas {
+            max-height: 420px !important;
+        }
+        
+        .btn-logout {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+            border: none;
+            border-radius: 10px;
+            color: white;
+            padding: 10px 20px;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-logout:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(231, 76, 60, 0.3);
+            color: white;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 2rem;
+            color: #667eea;
+        }
+        
+        .header-info {
+            background: rgba(102, 126, 234, 0.1);
+            border-radius: 10px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            text-align: center;
+        }
+        
+        .header-info h4 {
+            color: #667eea;
+            margin: 0;
+            font-weight: 600;
+        }
+        
+        .header-info small {
+            color: #6c757d;
+        }
+        
+        @media (max-width: 768px) {
+            .charts-row {
+                grid-template-columns: 1fr;
+            }
+            
+            .main-container {
+                margin: 1rem;
+                padding: 1rem;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-light">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="#">
+                <img src="{{ url_for('static', filename='logo-minerita-rgb_2.png') }}" alt="Logo" height="40">
+            </a>
+            <div class="navbar-nav ms-auto">
+                <span class="navbar-text me-3">
+                    <i class="fas fa-user"></i> <span id="userInfo">Carregando...</span>
+                </span>
+                <button class="btn btn-logout" onclick="logout()">
+                    <i class="fas fa-sign-out-alt"></i> Sair
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="main-container">
+        <div class="header-info">
+            <h4><i class="fas fa-truck"></i> Painel do Motorista</h4>
+            <small>Acesso externo via Hostinger</small>
+        </div>
+        
+        <div id="loadingSection" class="loading">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Carregando...</span>
+            </div>
+            <p class="mt-2">Carregando dados...</p>
+        </div>
+        
+        <div id="mainContent" style="display: none;">
+            <!-- Estatísticas -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3 id="totalCarregamentos">0</h3>
+                    <p><i class="fas fa-truck"></i> Total de Carregamentos</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="totalTags">0</h3>
+                    <p><i class="fas fa-tags"></i> Total de Tags</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="tagsRetorno">0</h3>
+                    <p><i class="fas fa-check-circle"></i> Tags Entregues</p>
+                </div>
+            </div>
+            
+            <!-- Gráficos -->
+            <div class="charts-section">
+                <h4><i class="fas fa-chart-bar"></i> Análises e Gráficos</h4>
+                
+                <div class="charts-row">
+                    <div class="chart-container">
+                        <h5>Tags Entregues por Prefixo</h5>
+                        <div class="chart-wrapper">
+                            <canvas id="tagsPorPrefixoChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="chart-container">
+                        <h5>Entregas por Prefixo</h5>
+                        <div class="chart-wrapper">
+                            <canvas id="distribuicaoTagsChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="chart-container evolucao-chart">
+                    <h5>Evolução das Entregas</h5>
+                    <div class="chart-wrapper">
+                        <canvas id="evolucaoEntregasChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let currentTruck = null;
+        let charts = {};
+        
+        // Carregar dados do motorista
+        async function loadDriverData() {
+            try {
+                const response = await fetch('/api/usuario-atual');
+                const userData = await response.json();
+                
+                if (userData.id) {
+                    currentTruck = userData;
+                    document.getElementById('userInfo').textContent = `${userData.nome} - ${userData.caminhao}`;
+                    
+                    await loadTruckData(userData.caminhao_id);
+                    await loadChartsData();
+                    
+                    document.getElementById('loadingSection').style.display = 'none';
+                    document.getElementById('mainContent').style.display = 'block';
+                } else {
+                    window.location.href = '/login-motorista';
+                }
+            } catch (error) {
+                console.error('Erro ao carregar dados do motorista:', error);
+                alert('Erro ao carregar dados. Redirecionando para login...');
+                window.location.href = '/login-motorista';
+            }
+        }
+        
+        // Carregar dados específicos do caminhão
+        async function loadTruckData(caminhaoId) {
+            try {
+                const response = await fetch(`/api/dados-motorista/${caminhaoId}`);
+                const data = await response.json();
+                
+                if (data.motorista && data.estatisticas) {
+                    document.getElementById('totalCarregamentos').textContent = data.estatisticas.total_carregamentos;
+                    document.getElementById('totalTags').textContent = data.estatisticas.total_tags;
+                    document.getElementById('tagsRetorno').textContent = data.estatisticas.tags_retorno;
+                }
+            } catch (error) {
+                console.error('Erro ao carregar dados do caminhão:', error);
+            }
+        }
+        
+        // Carregar dados dos gráficos
+        async function loadChartsData() {
+            try {
+                const caminhaoId = currentTruck.id || currentTruck;
+                const response = await fetch(`/api/graficos-motorista/${caminhaoId}`);
+                const dados = await response.json();
+                
+                if (dados) {
+                    createCharts(dados);
+                }
+            } catch (error) {
+                console.error('Erro ao carregar dados dos gráficos:', error);
+            }
+        }
+        
+        // Criar gráficos
+        function createCharts(dados) {
+            createTagsPorPrefixoChart(dados.tags_por_prefixo);
+            createDistribuicaoTagsChart(dados.distribuicao_entregas);
+            createEvolucaoEntregasChart(dados.evolucao_entregas);
+        }
+        
+        // Gráfico de tags por prefixo
+        function createTagsPorPrefixoChart(dados) {
+            const ctx = document.getElementById('tagsPorPrefixoChart').getContext('2d');
+            
+            if (charts.tagsPorPrefixo) {
+                charts.tagsPorPrefixo.destroy();
+            }
+            
+            charts.tagsPorPrefixo = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: dados.prefixos || [],
+                    datasets: [{
+                        label: 'Tags Entregues',
+                        data: dados.tags_entregues || [],
+                        backgroundColor: 'rgba(102, 126, 234, 0.8)',
+                        borderColor: 'rgba(102, 126, 234, 1)',
+                        borderWidth: 2,
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.1)'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Gráfico de distribuição (doughnut)
+        function createDistribuicaoTagsChart(dados) {
+            const ctx = document.getElementById('distribuicaoTagsChart').getContext('2d');
+            
+            if (charts.distribuicaoTags) {
+                charts.distribuicaoTags.destroy();
+            }
+            
+            const colors = [
+                'rgba(102, 126, 234, 0.8)',
+                'rgba(118, 75, 162, 0.8)',
+                'rgba(231, 76, 60, 0.8)',
+                'rgba(46, 204, 113, 0.8)',
+                'rgba(241, 196, 15, 0.8)',
+                'rgba(52, 152, 219, 0.8)',
+                'rgba(155, 89, 182, 0.8)',
+                'rgba(26, 188, 156, 0.8)'
+            ];
+            
+            charts.distribuicaoTags = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: dados.prefixos || [],
+                    datasets: [{
+                        data: dados.quantidades || [],
+                        backgroundColor: colors.slice(0, dados.prefixos?.length || 0),
+                        borderWidth: 2,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 20,
+                                usePointStyle: true
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Gráfico de evolução
+        function createEvolucaoEntregasChart(dados) {
+            const ctx = document.getElementById('evolucaoEntregasChart').getContext('2d');
+            
+            if (charts.evolucaoEntregas) {
+                charts.evolucaoEntregas.destroy();
+            }
+            
+            charts.evolucaoEntregas = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dados.datas || [],
+                    datasets: [{
+                        label: 'Carregamentos',
+                        data: dados.carregamentos || [],
+                        borderColor: 'rgba(102, 126, 234, 1)',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        yAxisID: 'y'
+                    }, {
+                        label: 'Tags Entregues',
+                        data: dados.tags_entregues || [],
+                        borderColor: 'rgba(39, 174, 96, 1)',
+                        backgroundColor: 'rgba(39, 174, 96, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        yAxisID: 'y1'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                usePointStyle: true,
+                                padding: 20
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            min: 0,
+                            title: {
+                                display: true,
+                                text: 'Carregamentos',
+                                color: 'rgba(102, 126, 234, 1)',
+                                font: {
+                                    weight: 'bold'
+                                }
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            min: 0,
+                            title: {
+                                display: true,
+                                text: 'Tags Entregues',
+                                color: 'rgba(39, 174, 96, 1)',
+                                font: {
+                                    weight: 'bold'
+                                }
+                            },
+                            grid: {
+                                drawOnChartArea: false,
+                            },
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Logout
+        async function logout() {
+            try {
+                await fetch('/api/logout', { method: 'POST' });
+                window.location.href = '/login-motorista';
+            } catch (error) {
+                console.error('Erro no logout:', error);
+                window.location.href = '/login-motorista';
+            }
+        }
+        
+        // Carregar dados ao inicializar
+        document.addEventListener('DOMContentLoaded', loadDriverData);
+    </script>
+</body>
+</html>
